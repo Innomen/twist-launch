@@ -1,0 +1,16 @@
+Twist Launch
+Copyright (c) 2026 Brandon Sergent
+
+All rights reserved.
+
+This source is published for transparency and auditability (it requests
+continuous gyroscope access, so you should be able to read exactly what it
+does). You may read, build, and run it on your own devices, and submit changes
+back. You may not redistribute it, modified or unmodified, or use it in another
+product, without the author's written permission.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE
+SOFTWARE.

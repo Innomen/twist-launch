@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Twist Launch</string>
+
+    <string name="enable_label">Enable twist-to-camera (background service)</string>
+    <string name="calibration_header">Live calibration</string>
+    <string name="meter_placeholder">Gyro magnitude: —</string>
+    <string name="meter_label">Gyro magnitude: %1$.1f rad/s</string>
+    <string name="no_gyro">No gyroscope found on this device.</string>
+    <string name="hit_no">Double-twist: waiting…</string>
+    <string name="hit_yes">Double-twist: DETECTED ✓</string>
+
+    <string name="threshold_label">Peak threshold: %1$.1f rad/s</string>
+    <string name="window_label">Gesture window: %1$d ms</string>
+    <string name="peaks_label">Twists required: %1$d</string>
+    <string name="vibrate_label">Vibrate on launch</string>
+    <string name="wakelock_label">Hold wake lock (detect with screen off; uses battery)</string>
+    <string name="test_label">Test camera launch</string>
+    <string name="setup_label">Set up background detection (grant permissions)</string>
+    <string name="setup_done">All permissions granted. Turn on Enable and twist away.</string>
+    <string name="setup_next_overlay">After allowing this, tap Set up again to grant \"display over other apps\".</string>
+    <string name="setup_flip_switch">Turn the switch ON, then come back. Tap Set up again for the battery step.</string>
+    <string name="toast_detected">Twist detected — launching camera</string>
+
+    <string name="status_placeholder">Background service: —</string>
+    <string name="status_label">Service: %1$s · Battery exempt: %2$s · Full-screen: %3$s</string>
+    <string name="status_running">RUNNING</string>
+    <string name="status_stopped">stopped</string>
+    <string name="status_yes">yes</string>
+    <string name="status_no">NO</string>
+
+    <string name="footer_note">Flick your wrist and watch the magnitude meter. Set the threshold above your resting/walking noise but below a real twist. GrapheneOS already supports double-press power to launch the camera; this adds the Motorola wrist-twist on top. Detection while the screen is off requires the wake lock and the app to be exempt from battery optimization.</string>
+
+    <string name="channel_name">Twist detection</string>
+    <string name="channel_desc">Keeps the wrist-twist detector running.</string>
+    <string name="notif_title">Twist Launch active</string>
+    <string name="notif_text">Watching for a double wrist-twist.</string>
+
+    <string name="launch_channel_name">Camera launch</string>
+    <string name="launch_channel_desc">Full-screen trigger that opens the camera on a twist.</string>
+    <string name="launch_notif_title">Twist Launch</string>
+    <string name="launch_notif_text">Opening camera…</string>
+</resources>
