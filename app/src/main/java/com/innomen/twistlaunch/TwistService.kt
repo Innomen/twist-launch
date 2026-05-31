@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Brandon Sergent
 package com.innomen.twistlaunch
 
 import android.app.Notification
@@ -12,6 +14,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -21,20 +25,26 @@ import android.os.Vibrator
 import android.util.Log
 
 /**
- * Foreground service that watches the gyroscope and launches the camera on a
- * double wrist-twist. Runs as a foreground service (persistent low-priority
- * notification) and optionally holds a partial wake lock so the gyroscope keeps
- * delivering samples while the screen is off — that is what makes an in-pocket,
- * screen-off launch possible. On GrapheneOS / Android 12+ this is the only
- * reliable way to keep sensor delivery alive in the background.
+ * Foreground service that watches the motion sensors and reacts to two gestures:
+ * a double wrist-twist (gyroscope) launches the camera, and a double chop
+ * (linear acceleration) toggles the flashlight. Runs as a foreground service
+ * (persistent low-priority notification) and optionally holds a partial wake lock
+ * so the sensors keep delivering samples while the screen is off — that is what
+ * makes an in-pocket, screen-off gesture possible. On GrapheneOS / Android 12+
+ * this is the only reliable way to keep sensor delivery alive in the background.
  */
 class TwistService : Service(), SensorEventListener {
 
     private lateinit var sensorManager: SensorManager
     private var gyroscope: Sensor? = null
-    private var detector: TwistDetector? = null
+    private var linearAccel: Sensor? = null
+    private var recognizer: GestureRecognizer? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var listenerRegistered = false
+    private var twistRegistered = false
+    private var chopRegistered = false
+
+    private var cameraManager: CameraManager? = null
+    private var torchOn = false
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -43,6 +53,18 @@ class TwistService : Service(), SensorEventListener {
         isRunning = true
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        linearAccel = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        cameraManager = getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+        // Keep our torch-state guess in sync with the real hardware state, which
+        // can change from outside the app (quick settings tile, other apps).
+        cameraManager?.registerTorchCallback(
+            object : CameraManager.TorchCallback() {
+                override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                    torchOn = enabled
+                }
+            },
+            mainHandler,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -70,42 +92,89 @@ class TwistService : Service(), SensorEventListener {
 
         if (prefs.wakeLock) acquireWakeLock() else releaseWakeLock()
 
-        // ACTION_UPDATE just re-reads thresholds (slider moved); only the initial
-        // start needs to (re)register the sensor listener.
-        if (intent?.action != ACTION_UPDATE && !listenerRegistered) {
-            sensorManager.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME)
-            listenerRegistered = true
-        }
+        updateRegistrations(prefs)
         return START_STICKY
     }
 
     private fun applyPrefs(prefs: Prefs) {
-        val d = detector
-        if (d == null) {
-            detector = TwistDetector(prefs.threshold, prefs.peakCount, prefs.windowMs)
-        } else {
-            d.threshold = prefs.threshold
-            d.peakCount = prefs.peakCount
-            d.windowMs = prefs.windowMs
-            d.reset()
+        recognizer = (recognizer ?: GestureRecognizer(
+            prefs.threshold, prefs.peakCount, prefs.windowMs, prefs.chopThreshold, prefs.chopWindowMs,
+        )).apply {
+            twistThreshold = prefs.threshold
+            twistReversals = prefs.peakCount
+            twistWindowMs = prefs.windowMs
+            chopThreshold = prefs.chopThreshold
+            chopWindowMs = prefs.chopWindowMs
+            twistAxis = prefs.twistAxis
+            reset()
+        }
+    }
+
+    /** Registers/unregisters each sensor to match the current prefs. The twist
+     *  (gyroscope) is always on while the service runs; the chop (accelerometer)
+     *  follows [Prefs.chopEnabled]. */
+    private fun updateRegistrations(prefs: Prefs) {
+        if (!twistRegistered) {
+            sensorManager.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME)
+            twistRegistered = true
+        }
+        val wantChop = prefs.chopEnabled && linearAccel != null
+        if (wantChop && !chopRegistered) {
+            sensorManager.registerListener(this, linearAccel, SensorManager.SENSOR_DELAY_GAME)
+            chopRegistered = true
+        } else if (!wantChop && chopRegistered) {
+            sensorManager.unregisterListener(this, linearAccel)
+            chopRegistered = false
         }
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type != Sensor.TYPE_GYROSCOPE) return
         val now = SystemClock.elapsedRealtime()
-        val fired = detector?.onSample(event.values[0], event.values[1], event.values[2], now) ?: false
-        if (fired) onGestureDetected()
+        val v = event.values
+        val r = recognizer ?: return
+        when (event.sensor.type) {
+            Sensor.TYPE_GYROSCOPE ->
+                if (r.onGyro(v[0], v[1], v[2], now) == GestureRecognizer.Gesture.TWIST) onTwistDetected()
+            Sensor.TYPE_LINEAR_ACCELERATION ->
+                if (r.onAccel(v[0], v[1], v[2], now) == GestureRecognizer.Gesture.CHOP) onChopDetected()
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-    private fun onGestureDetected() {
+    private fun onTwistDetected() {
+        // While the app is in the foreground it owns calibration and shows
+        // simulated results, so the service must not actually fire.
+        if (suppressActions) return
         if (Prefs(this).vibrate) vibrate()
-        mainHandler.post {
-            android.widget.Toast.makeText(this, R.string.toast_detected, android.widget.Toast.LENGTH_SHORT).show()
-        }
+        toast(R.string.toast_detected)
         launchCamera()
+    }
+
+    private fun onChopDetected() {
+        if (suppressActions) return
+        if (Prefs(this).vibrate) vibrate()
+        toast(R.string.toast_chop)
+        toggleTorch()
+    }
+
+    private fun toast(resId: Int) {
+        mainHandler.post {
+            android.widget.Toast.makeText(this, resId, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun toggleTorch() {
+        val cm = cameraManager ?: return
+        try {
+            val id = cm.cameraIdList.firstOrNull {
+                cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return
+            torchOn = !torchOn
+            cm.setTorchMode(id, torchOn)
+        } catch (e: Exception) {
+            Log.e(TAG, "Torch toggle failed", e)
+        }
     }
 
     private fun launchCamera() {
@@ -214,7 +283,8 @@ class TwistService : Service(), SensorEventListener {
             sensorManager.unregisterListener(this)
         } catch (_: Exception) {
         }
-        listenerRegistered = false
+        twistRegistered = false
+        chopRegistered = false
         releaseWakeLock()
         isRunning = false
         super.onDestroy()
@@ -229,6 +299,12 @@ class TwistService : Service(), SensorEventListener {
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        /** Set by the activity while it is in the foreground: detect, but don't
+         *  actually launch the camera / toggle the torch (calibration shows a
+         *  simulated result instead). */
+        @Volatile
+        var suppressActions: Boolean = false
         private const val CHANNEL_ID = "twist_service"
         private const val LAUNCH_CHANNEL_ID = "twist_launch_trigger"
         private const val NOTIF_ID = 1

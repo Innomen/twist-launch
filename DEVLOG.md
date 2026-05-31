@@ -129,3 +129,68 @@ is locked / screen off.** The in-pocket case — the whole point — works.
 
 Five iterations, and only the first (the gesture math) was easy. Everything after
 was the Android/GrapheneOS background-execution and activity-launch model.
+
+## Iteration 6 — flashlight chop, camera picker, setup fix (v1.5)
+
+Added a double-chop → flashlight gesture (torch via `setTorchMode`, which is *not*
+an activity launch so it sidesteps the whole BAL saga), a camera-app picker, and
+fixed the one-tap-per-permission setup so it auto-advances. Renamed nothing yet.
+
+## Iteration 7 — central recognizer + rename to "Motion Actions" (v1.6)
+
+On-device report: gestures were too sensitive and **cross-triggered** — a twist
+fired the flashlight. Root cause: both detectors just counted magnitude spikes, so
+any vigorous motion satisfied either, and a twist throws enough linear
+acceleration to trip the chop.
+
+Researched how Moto actually does it. Key finding, and the deflating one:
+**Moto runs chop/twist on a dedicated sensor-hub coprocessor (STM32) with a
+trained classifier; the thresholds live in closed firmware and are not public.**
+Moto even disables the gestures on devices whose hub can't do them reliably. So
+there is no constant list to copy — this is black-box hardware emulation, which is
+why hand-tuned thresholds feel bad. (Research used: sign-reversal method and a
+~60°/s floor from gesture-recognition literature; no Moto numbers exist.)
+
+Rewrote detection as one **central** `GestureRecognizer` fed both sensor streams
+(the only way to tell the gestures apart — two separate apps could never
+coordinate): twist = alternating-sign rotation oscillation, chop = double accel
+spike, each cross-gated on the other sensor being quiet, plus a shared refractory.
+Renamed the app **Motion Actions** (kept the package ID so it updates in place).
+
+## Iteration 8 — record-to-calibrate + simulator (v1.7)
+
+Sliders are a terrible UI for a physical gesture. Added "record-to-calibrate"
+(demonstrate the gesture like enrolling a fingerprint; the app derives thresholds
+from your motion) and a **calibration panel that simulates** — while the app is
+focused the service stands down (`suppressActions`) and shows a banner instead of
+actually firing the camera/torch.
+
+## Iteration 9 — forgiving + axis-locked; the simulator never fired (v1.8)
+
+On-device: **the simulator never triggered**, and recording moved the sliders but
+changed nothing real. Two genuine bugs:
+
+1. **Axis flicker.** The twist detector chose its "dominant axis" *per sample*, so
+   sensor noise made it hop between axes and the reversal chain reset constantly —
+   it could almost never reach the required count. Fix: recording now **locks the
+   axis** (`twistAxis` pref) and the runtime watches only that one.
+2. **Cross-gate too tight.** A real twist throws >12 m/s² of linear acceleration,
+   which tripped the "this might be a chop, abort" guard, so it silently never
+   fired. Raised the ceilings to only veto on *violent* opposing motion (accel 25
+   m/s², gyro 8 rad/s).
+
+Also made it forgiving by design: defaults dropped to 2 reversals / 2.5 rad/s;
+recording sets the trigger at **half** your demonstrated peak and requires **one
+fewer** reversal than you showed; and the UI now displays the **actual captured
+numbers** (axis, your peak, the chosen threshold) plus a live "reversals X / N
+needed" readout, so it is no longer a black box.
+
+### The honest takeaway
+
+"Add a flashlight gesture" turned into reverse-engineering a firmware motion
+classifier with no reference values, on an OS (GrapheneOS) that correctly
+restricts everything a background gesture app wants to do. The twist→camera launch
+(iterations 0–5) worked and was worth it. The gesture *discrimination and
+sensitivity* (6–9) is the genuinely hard part, because the thing we're imitating
+runs on dedicated silicon with a trained model we can't see. Android never solved
+this in the framework precisely because OEMs solved it in hardware instead.

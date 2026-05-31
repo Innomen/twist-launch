@@ -1,26 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twist Launch</string>
+    <string name="app_name">Motion Actions</string>
 
-    <string name="enable_label">Enable twist-to-camera (background service)</string>
-    <string name="calibration_header">Live calibration</string>
+    <string name="enable_label">Enable gestures (background service)</string>
+    <string name="calibration_header">Calibration</string>
+    <string name="calibration_note">Record a gesture to set it automatically. Nothing actually fires here — results are simulated below so you can dial it in safely.</string>
+    <string name="advanced_header">Advanced (auto-filled by recording)</string>
+    <string name="advanced_note">These are set for you when you record a gesture. Nudge them only if needed.</string>
+
+    <string name="sim_idle">Do a gesture — result shown here (simulated)</string>
+    <string name="sim_camera">📷 CAMERA would open (simulated)</string>
+    <string name="sim_flashlight">🔦 FLASHLIGHT would toggle (simulated)</string>
+
+    <string name="record_twist">● Record twist</string>
+    <string name="record_chop">● Record chop</string>
+    <string name="record_stop">■ Stop &amp; save</string>
+    <string name="record_idle">Tap Record, perform the gesture once, tap Stop.</string>
+    <string name="record_now_twist">Recording… twist your wrist now, then tap Stop.</string>
+    <string name="record_now_chop">Recording… do your two chops now, then tap Stop.</string>
+    <string name="record_done_twist">Twist saved: axis %1$s, your peak %2$.1f rad/s → fires on %3$d reversals at ≥ %4$.1f rad/s. Try it now.</string>
+    <string name="record_done_chop">Chop saved: your peak %1$.1f m/s² → fires on two spikes at ≥ %2$.1f m/s². Try it now.</string>
+    <string name="record_fail">Didn\'t catch a clear gesture — try again, a bit sharper.</string>
     <string name="meter_placeholder">Gyro magnitude: —</string>
     <string name="meter_label">Gyro magnitude: %1$.1f rad/s</string>
     <string name="no_gyro">No gyroscope found on this device.</string>
     <string name="hit_no">Double-twist: waiting…</string>
     <string name="hit_yes">Double-twist: DETECTED ✓</string>
+    <string name="hit_progress">Twist reversals: %1$d / %2$d needed</string>
 
     <string name="threshold_label">Peak threshold: %1$.1f rad/s</string>
     <string name="window_label">Gesture window: %1$d ms</string>
-    <string name="peaks_label">Twists required: %1$d</string>
+    <string name="peaks_label">Twist strictness: %1$d reversals (higher = harder to trigger)</string>
     <string name="vibrate_label">Vibrate on launch</string>
     <string name="wakelock_label">Hold wake lock (detect with screen off; uses battery)</string>
     <string name="test_label">Test camera launch</string>
     <string name="setup_label">Set up background detection (grant permissions)</string>
-    <string name="setup_done">All permissions granted. Turn on Enable and twist away.</string>
+    <string name="setup_all_set">Permissions: all set ✓ (re-check)</string>
+    <string name="setup_done">All permissions granted. Turn on Enable and gesture away.</string>
     <string name="setup_next_overlay">After allowing this, tap Set up again to grant \"display over other apps\".</string>
-    <string name="setup_flip_switch">Turn the switch ON, then come back. Tap Set up again for the battery step.</string>
+    <string name="setup_flip_switch">Turn the switch ON, then come back — it advances to the next one automatically.</string>
     <string name="toast_detected">Twist detected — launching camera</string>
+    <string name="toast_chop">Chop detected — flashlight</string>
+
+    <string name="camera_header">Camera (double twist)</string>
+    <string name="camera_button">Camera app: %1$s</string>
+    <string name="camera_system_default">System default</string>
+    <string name="camera_pick_title">Launch which camera app?</string>
+
+    <string name="flashlight_header">Flashlight (double chop)</string>
+    <string name="general_header">General</string>
+    <string name="chop_enable_label">Enable flashlight (double chop)</string>
+    <string name="chop_meter_placeholder">Accel magnitude: —</string>
+    <string name="chop_meter_label">Accel magnitude: %1$.1f m/s²</string>
+    <string name="chop_hit_no">Double-chop: waiting…</string>
+    <string name="chop_hit_yes">Double-chop: DETECTED ✓</string>
+    <string name="chop_hit_progress">Chop spikes: %1$d / 2 needed</string>
+    <string name="chop_threshold_label">Chop threshold: %1$.1f m/s²</string>
+    <string name="no_accel">No linear-acceleration sensor; chop unavailable.</string>
 
     <string name="status_placeholder">Background service: —</string>
     <string name="status_label">Service: %1$s · Battery exempt: %2$s · Full-screen: %3$s</string>
@@ -29,7 +65,7 @@
     <string name="status_yes">yes</string>
     <string name="status_no">NO</string>
 
-    <string name="footer_note">Flick your wrist and watch the magnitude meter. Set the threshold above your resting/walking noise but below a real twist. GrapheneOS already supports double-press power to launch the camera; this adds the Motorola wrist-twist on top. Detection while the screen is off requires the wake lock and the app to be exempt from battery optimization.</string>
+    <string name="footer_note">Twist = rotate your wrist back and forth (an oscillation, not a single flick); raise the threshold or the strictness if it fires too easily. Chop = two sharp downward chops with little rotation. The two are kept distinct: a strong twist will not fire the flashlight and vice-versa. GrapheneOS already has double-press power for the camera; this adds the Motorola wrist-twist and chop on top. Screen-off detection needs the wake lock and battery exemption.</string>
 
     <string name="channel_name">Twist detection</string>
     <string name="channel_desc">Keeps the wrist-twist detector running.</string>

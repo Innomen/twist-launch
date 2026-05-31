@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Brandon Sergent
 package com.innomen.twistlaunch
 
 import android.app.Activity
@@ -37,18 +39,26 @@ class TriggerActivity : Activity() {
     }
 
     private fun launchCamera() {
-        val secure = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val plain = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(secure)
-        } catch (e: Exception) {
+        val pkg = Prefs(this).cameraPackage
+        // Prefer the secure action (shows over the keyguard); fall back to the
+        // plain action, and to no package pin if the chosen app can't handle it.
+        val candidates = listOf(
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).maybePackage(pkg),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).maybePackage(pkg),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+        )
+        for (intent in candidates) {
             try {
-                startActivity(plain)
-            } catch (e2: Exception) {
-                Log.e("TriggerActivity", "Could not launch camera", e2)
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (e: Exception) {
+                Log.w("TriggerActivity", "Camera intent failed, trying next", e)
             }
         }
+        Log.e("TriggerActivity", "No camera app could be launched")
     }
+
+    private fun Intent.maybePackage(pkg: String?): Intent =
+        if (pkg.isNullOrEmpty()) this else setPackage(pkg)
 }

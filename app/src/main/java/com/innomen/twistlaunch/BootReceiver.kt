@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Brandon Sergent
 package com.innomen.twistlaunch
 
 import android.content.BroadcastReceiver
